@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>WeatherOracle — Predict the Weather</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#060810;--bg2:#0c0f18;--bg3:#121620;
+      --line:#ffffff0e;--line2:#ffffff18;
+      --text:#e8eaf0;--muted:#6b7280;--dim:#252a36;
+      --purple:#a78bfa;--cyan:#00d4ff;--green:#39d98a;--red:#ff4757;--yellow:#ffd166;
+      --radius:6px;
+    }
+    html{scroll-behavior:smooth}
+    body{font-family:'IBM Plex Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+    body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 20% 50%, rgba(167,139,250,0.04) 0%, transparent 60%), radial-gradient(ellipse at 80% 20%, rgba(0,212,255,0.03) 0%, transparent 50%);pointer-events:none;z-index:0;}
+
+    nav{position:sticky;top:0;z-index:100;background:rgba(6,8,16,0.95);backdrop-filter:blur(16px);border-bottom:1px solid var(--line2);height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 1.5rem;}
+    .logo{font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:2px;}
+    .logo em{color:var(--purple);font-style:normal;}
+    .nav-r{display:flex;align-items:center;gap:.75rem;}
+    .pill{display:flex;align-items:center;gap:5px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);background:var(--bg2);border:1px solid var(--line2);border-radius:99px;padding:4px 10px;}
+    .dot{width:5px;height:5px;border-radius:50%;background:var(--purple);animation:pulse 2s infinite;}
+    @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+    .btn-predict{font-family:'IBM Plex Mono',monospace;font-size:11px;background:var(--purple);color:#000;border:none;border-radius:var(--radius);padding:7px 16px;cursor:pointer;font-weight:500;letter-spacing:.5px;transition:all .15s;}
+    .btn-predict:hover{background:#fff;}
+
+    .hero{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:3rem 1.5rem 1.5rem;}
+    .hero-eye{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--purple);margin-bottom:.75rem;}
+    .hero-title{font-family:'Bebas Neue',sans-serif;font-size:clamp(42px,6vw,80px);line-height:.95;letter-spacing:1px;margin-bottom:.5rem;}
+    .hero-title span{color:transparent;-webkit-text-stroke:1px rgba(167,139,250,0.3);}
+    .hero-sub{font-size:14px;color:var(--muted);max-width:500px;line-height:1.6;}
+
+    .layout{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:1.5rem;display:grid;grid-template-columns:1fr 300px;gap:1.5rem;align-items:start;}
+
+    /* TABS */
+    .tabs{display:flex;gap:1px;background:var(--line2);border-radius:var(--radius);overflow:hidden;margin-bottom:1rem;width:fit-content;}
+    .tab{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:1px;padding:8px 18px;background:var(--bg2);color:var(--muted);border:none;cursor:pointer;transition:all .15s;}
+    .tab.active{background:var(--bg3);color:var(--text);}
+
+    /* PREDICTION CARDS */
+    .preds-list{display:grid;gap:10px;}
+
+    .pred-card{background:var(--bg2);border:1px solid var(--line2);border-radius:var(--radius);padding:1.1rem 1.25rem;transition:background .15s;}
+    .pred-card:hover{background:var(--bg3);}
+    .pred-top{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:.75rem;}
+    .pred-who{font-size:14px;font-weight:500;color:var(--text);}
+    .pred-loc{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);margin-top:2px;}
+    .pred-time{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--dim);flex-shrink:0;}
+
+    .pred-guesses{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:.75rem;}
+    .guess-pill{font-family:'IBM Plex Mono',monospace;font-size:10px;padding:4px 10px;border-radius:99px;background:var(--bg3);border:1px solid var(--line2);color:var(--muted);}
+
+    .pred-status{display:flex;align-items:center;justify-content:space-between;gap:.75rem;}
+    .pending-badge{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;padding:3px 10px;border-radius:3px;background:rgba(255,209,102,.1);color:var(--yellow);border:1px solid rgba(255,209,102,.2);}
+    .btn-score{font-family:'IBM Plex Mono',monospace;font-size:10px;background:transparent;border:1px solid var(--purple);color:var(--purple);border-radius:var(--radius);padding:5px 12px;cursor:pointer;transition:all .15s;}
+    .btn-score:hover{background:var(--purple);color:#000;}
+
+    /* SCORED CARD */
+    .score-bar{display:flex;align-items:center;gap:10px;margin-bottom:.5rem;}
+    .score-num{font-family:'Bebas Neue',sans-serif;font-size:36px;line-height:1;}
+    .score-label{font-size:11px;color:var(--muted);}
+    .score-prog{flex:1;height:4px;background:var(--dim);border-radius:2px;overflow:hidden;}
+    .score-fill{height:4px;border-radius:2px;transition:width .6s ease;}
+    .breakdown-list{display:grid;gap:5px;}
+    .bd-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);}
+    .bd-pts{font-family:'IBM Plex Mono',monospace;font-size:10px;}
+    .bd-detail{font-size:10px;color:var(--dim);margin-top:1px;}
+    .actual-reveal{background:var(--bg3);border:1px solid var(--line2);border-radius:var(--radius);padding:.75rem 1rem;margin-top:.75rem;font-size:12px;color:var(--muted);}
+    .actual-reveal strong{color:var(--cyan);font-weight:500;}
+
+    .state-box{background:var(--bg2);border:1px solid var(--line2);border-radius:var(--radius);padding:3rem;text-align:center;color:var(--muted);}
+    .state-box .icon{font-size:40px;margin-bottom:.75rem;}
+
+    /* LEADERBOARD */
+    .lb-list{display:grid;gap:6px;}
+    .lb-row{display:flex;align-items:center;gap:10px;padding:.6rem .75rem;background:var(--bg3);border-radius:var(--radius);}
+    .lb-rank{font-family:'Bebas Neue',sans-serif;font-size:20px;color:var(--dim);width:24px;flex-shrink:0;}
+    .lb-rank.gold{color:#ffd700;}
+    .lb-rank.silver{color:#c0c0c0;}
+    .lb-rank.bronze{color:#cd7f32;}
+    .lb-name{flex:1;font-size:13px;font-weight:500;}
+    .lb-score{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--purple);}
+    .lb-count{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--dim);}
+
+    /* SIDEBAR */
+    .s-card{background:var(--bg2);border:1px solid var(--line2);border-radius:var(--radius);overflow:hidden;margin-bottom:1rem;}
+    .s-head{padding:.65rem 1rem;border-bottom:1px solid var(--line);font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);}
+    .s-body{padding:1rem;}
+    .s-body p{font-size:12px;color:var(--muted);line-height:1.7;}
+    .how-list{display:grid;gap:8px;counter-reset:steps;}
+    .how-item{font-size:12px;color:var(--muted);line-height:1.5;padding-left:20px;position:relative;counter-increment:steps;}
+    .how-item::before{content:counter(steps);position:absolute;left:0;font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--purple);line-height:1;}
+
+    /* FORM */
+    .overlay{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.8);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:1rem;}
+    .overlay.open{display:flex;}
+    .panel{background:var(--bg2);border:1px solid var(--line2);border-radius:12px;width:100%;max-width:500px;overflow:hidden;animation:pop .2s ease;}
+    @keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+    .p-head{padding:1.25rem 1.5rem;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;}
+    .p-title{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:1px;}
+    .p-sub{font-size:11px;color:var(--muted);margin-top:2px;}
+    .btn-x{background:var(--bg3);border:1px solid var(--line2);border-radius:50%;width:30px;height:30px;color:var(--muted);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;}
+    .btn-x:hover{color:var(--text);}
+    .p-body{padding:1.25rem 1.5rem;display:grid;gap:12px;}
+    .field label{display:block;font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:5px;}
+    .field input,.field select{width:100%;background:var(--bg3);border:1px solid var(--line2);border-radius:var(--radius);padding:9px 12px;color:var(--text);font-family:'IBM Plex Sans',sans-serif;font-size:14px;outline:none;transition:border-color .15s;}
+    .field input:focus,.field select:focus{border-color:var(--purple);}
+    .field select option{background:var(--bg2);}
+    .field input::placeholder{color:var(--dim);}
+    .hidden-hint{font-size:11px;color:var(--purple);margin-top:4px;font-style:italic;}
+    .p-foot{padding:0 1.5rem 1.25rem;display:flex;align-items:center;justify-content:space-between;}
+    .form-msg{font-size:12px;}
+    .form-msg.err{color:var(--red);}
+    .form-msg.ok{color:var(--green);}
+    .btn-sub{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;background:var(--purple);color:#000;border:none;border-radius:var(--radius);padding:10px 22px;cursor:pointer;transition:all .15s;}
+    .btn-sub:hover{background:#fff;}
+    .btn-sub:disabled{opacity:.4;cursor:not-allowed;}
+
+    footer{border-top:1px solid var(--line);padding:1.25rem;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--dim);}
+
+    @media(max-width:800px){.layout{grid-template-columns:1fr}.sidebar{order:-1}}
+    @media(max-width:500px){nav{padding:0 1rem}.hero{padding:2rem 1rem 1rem}.layout{padding:1rem}}
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">Weather<em>Oracle</em></div>
+  <div class="nav-r">
+    <div class="pill"><span class="dot"></span>LIVE</div>
+    <button class="btn-predict" onclick="openForm()">+ MAKE PREDICTION</button>
+  </div>
+</nav>
+
+<div class="hero">
+  <div class="hero-eye">// community weather prediction game</div>
+  <div class="hero-title">PREDICT<br/><span>THE</span><br/>WEATHER</div>
+  <div class="hero-sub">Guess tomorrow's conditions for your area. The real weather is secretly recorded — come back in 12 hours to see your score.</div>
+</div>
+
+<div class="layout">
+  <main>
+    <div class="tabs">
+      <button class="tab active" onclick="setTab('predictions',this)">PREDICTIONS</button>
+      <button class="tab" onclick="setTab('leaderboard',this)">LEADERBOARD</button>
+    </div>
+    <div id="predsPane">
+      <div class="preds-list" id="predsList">
+        <div class="state-box"><p>Loading predictions...</p></div>
+      </div>
+    </div>
+    <div id="lbPane" style="display:none;">
+      <div class="lb-list" id="lbList">
+        <div class="state-box"><p>Loading leaderboard...</p></div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="sidebar">
+    <div class="s-card">
+      <div class="s-head">How it works</div>
+      <div class="s-body">
+        <div class="how-list">
+          <div class="how-item">Enter your zipcode and make your weather prediction</div>
+          <div class="how-item">The real weather is secretly fetched and locked in — you can't see it yet</div>
+          <div class="how-item">Come back after 12 hours and click "Reveal Score"</div>
+          <div class="how-item">See how accurate you were and climb the leaderboard!</div>
+        </div>
+      </div>
+    </div>
+    <div class="s-card">
+      <div class="s-head">Scoring</div>
+      <div class="s-body">
+        <p>Up to 40 pts for temperature accuracy, 30 pts for precipitation, 30 pts for conditions. Perfect score = 100.</p>
+      </div>
+    </div>
+    <div class="s-card">
+      <div class="s-head">About</div>
+      <div class="s-body"><p>WeatherOracle uses real weather data from Open-Meteo. Predictions are locked in immediately — the actual weather is hidden until scoring time.</p></div>
+    </div>
+  </aside>
+</div>
+
+<footer>WEATHERORACLE // PREDICT · SCORE · COMPETE</footer>
+
+<!-- FORM -->
+<div class="overlay" id="overlay" onclick="bgClick(event)">
+  <div class="panel">
+    <div class="p-head">
+      <div>
+        <div class="p-title">MAKE A PREDICTION</div>
+        <div class="p-sub">The real weather will be secretly recorded. Score revealed in 12 hours.</div>
+      </div>
+      <button class="btn-x" onclick="closeForm()">✕</button>
+    </div>
+    <div class="p-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="field"><label>Your name</label><input type="text" id="fName" placeholder="e.g. StormKing99"/></div>
+        <div class="field"><label>US Zipcode</label><input type="text" id="fZip" placeholder="e.g. 80202" maxlength="5" inputmode="numeric"/></div>
+      </div>
+      <div class="field">
+        <label>Temperature guess (°F) — today's average</label>
+        <input type="number" id="fTemp" placeholder="e.g. 68" min="-60" max="130"/>
+        <div class="hidden-hint">🔒 The real temp will be hidden until scoring</div>
+      </div>
+      <div class="field">
+        <label>Will it rain or snow?</label>
+        <select id="fRain">
+          <option value="no">No precipitation</option>
+          <option value="yes">Yes — rain or snow</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Overall conditions</label>
+        <select id="fCond">
+          <option value="Clear sky">☀️ Clear sky</option>
+          <option value="Partly cloudy">⛅ Partly cloudy</option>
+          <option value="Foggy">🌫 Foggy</option>
+          <option value="Rainy">🌧 Rainy</option>
+          <option value="Snowy">❄️ Snowy</option>
+          <option value="Rain showers">🌦 Rain showers</option>
+          <option value="Snow showers">🌨 Snow showers</option>
+          <option value="Thunderstorm">⛈ Thunderstorm</option>
+        </select>
+      </div>
+    </div>
+    <div class="p-foot">
+      <span class="form-msg" id="formMsg"></span>
+      <button class="btn-sub" id="subBtn" onclick="submitPrediction()">LOCK IT IN</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let predictions=[], activeTab='predictions';
+
+  function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+  function scoreColor(s){
+    if(s>=80)return'#39d98a';
+    if(s>=50)return'#ffd166';
+    return'#ff4757';
+  }
+
+  function scoreGrade(s){
+    if(s>=90)return'ORACLE 🔮';
+    if(s>=75)return'EXCELLENT';
+    if(s>=50)return'DECENT';
+    if(s>=25)return'ROUGH';
+    return'MISS';
+  }
+
+  function canScore(p){
+    return!p.scored && Date.now()>=p.scoreAfter;
+  }
+
+  function minsUntilScore(p){
+    const ms=p.scoreAfter-Date.now();
+    if(ms<=0)return'Ready to score!';
+    const h=Math.floor(ms/3600000);
+    const m=Math.floor((ms%3600000)/60000);
+    if(h>0)return`Reveals in ${h}h ${m}m`;
+    return`Reveals in ${m}m`;
+  }
+
+  function renderPredictions(){
+    const list=document.getElementById('predsList');
+    if(!predictions.length){
+      list.innerHTML='<div class="state-box"><div class="icon">🔮</div><p>No predictions yet — be the first!</p></div>';
+      return;
+    }
+    list.innerHTML=predictions.map(p=>`
+      <div class="pred-card" id="card-${p.id}">
+        <div class="pred-top">
+          <div>
+            <div class="pred-who">${esc(p.predictor||'Anonymous')}</div>
+            <div class="pred-loc">📍 ${esc(p.city||p.zipcode)} · ${esc(p.time)}</div>
+          </div>
+          <div class="pred-time">${minsUntilScore(p)}</div>
+        </div>
+        <div class="pred-guesses">
+          <span class="guess-pill">🌡 ${esc(String(p.tempGuess))}°F</span>
+          <span class="guess-pill">${p.rainGuess==='yes'?'🌧 Rain/Snow':'☀️ No precip'}</span>
+          <span class="guess-pill">🌤 ${esc(p.condGuess)}</span>
+        </div>
+        ${p.scored ? renderScored(p) : `
+        <div class="pred-status">
+          ${canScore(p)
+            ? `<button class="btn-score" onclick="revealScore('${p.id}')">🔮 REVEAL SCORE</button>`
+            : `<span class="pending-badge">PENDING</span>`}
+        </div>`}
+      </div>
+    `).join('');
+  }
+
+  function renderScored(p){
+    const color=scoreColor(p.score);
+    return`
+      <div class="score-bar">
+        <div class="score-num" style="color:${color}">${p.score}</div>
+        <div>
+          <div class="score-prog"><div class="score-fill" style="width:${p.score}%;background:${color}"></div></div>
+          <div class="score-label">${scoreGrade(p.score)}</div>
+        </div>
+      </div>
+      <div class="breakdown-list">
+        ${(p.breakdown||[]).map(b=>`
+          <div>
+            <div class="bd-row">
+              <span>${b.label}</span>
+              <span class="bd-pts" style="color:${b.earned===b.max?'var(--green)':b.earned>0?'var(--yellow)':'var(--red)'}">+${b.earned}/${b.max}</span>
+            </div>
+            <div class="bd-detail">${esc(b.detail)}</div>
+          </div>
+        `).join('')}
+      </div>
+      ${p.actual?`<div class="actual-reveal">
+        <strong>Actual weather:</strong> ${esc(p.actual.condition)} · High ${Math.round(p.actual.tempMax)}°F · Low ${Math.round(p.actual.tempMin)}°F · Precip ${p.actual.precip.toFixed(2)}"
+      </div>`:''}
+    `;
+  }
+
+  async function revealScore(id){
+    const btn=document.querySelector(`#card-${id} .btn-score`);
+    if(btn){btn.textContent='Scoring...';btn.disabled=true;}
+    try{
+      const res=await fetch(`/api/predictions/${id}/score`,{method:'POST'});
+      const data=await res.json();
+      if(!res.ok){alert(data.error);if(btn){btn.textContent='🔮 REVEAL SCORE';btn.disabled=false;}return;}
+      // Update in array
+      const idx=predictions.findIndex(p=>p.id===id);
+      if(idx>=0)predictions[idx]=data;
+      renderPredictions();
+      loadLeaderboard();
+    }catch(e){if(btn){btn.textContent='🔮 REVEAL SCORE';btn.disabled=false;}}
+  }
+
+  async function loadLeaderboard(){
+    try{
+      const res=await fetch('/api/leaderboard');
+      const board=await res.json();
+      const list=document.getElementById('lbList');
+      if(!board.length){list.innerHTML='<div class="state-box"><div class="icon">🏆</div><p>No scored predictions yet.</p></div>';return;}
+      const ranks=['gold','silver','bronze'];
+      list.innerHTML=board.map((u,i)=>`
+        <div class="lb-row">
+          <div class="lb-rank ${ranks[i]||''}">${i+1}</div>
+          <div class="lb-name">${esc(u.name)}</div>
+          <div class="lb-count">${u.count} pred${u.count!==1?'s':''}</div>
+          <div class="lb-score">${u.avg} avg</div>
+        </div>
+      `).join('');
+    }catch(e){}
+  }
+
+  function setTab(tab,btn){
+    activeTab=tab;
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('predsPane').style.display=tab==='predictions'?'':'none';
+    document.getElementById('lbPane').style.display=tab==='leaderboard'?'':'none';
+    if(tab==='leaderboard')loadLeaderboard();
+  }
+
+  function openForm(){document.getElementById('overlay').classList.add('open');}
+  function closeForm(){document.getElementById('overlay').classList.remove('open');}
+  function bgClick(e){if(e.target===document.getElementById('overlay'))closeForm();}
+  function setMsg(m,t=''){const el=document.getElementById('formMsg');el.textContent=m;el.className='form-msg '+(t==='err'?'err':t==='ok'?'ok':'');}
+
+  async function submitPrediction(){
+    const name=document.getElementById('fName').value.trim()||'Anonymous';
+    const zip=document.getElementById('fZip').value.trim();
+    const temp=parseInt(document.getElementById('fTemp').value);
+    const rain=document.getElementById('fRain').value;
+    const cond=document.getElementById('fCond').value;
+
+    if(!/^\d{5}$/.test(zip)){setMsg('Enter a valid 5-digit zipcode.','err');return;}
+    if(isNaN(temp)||temp<-60||temp>130){setMsg('Enter a valid temperature (-60 to 130°F).','err');return;}
+
+    const btn=document.getElementById('subBtn');
+    btn.disabled=true;setMsg('Locking in prediction...','');
+    try{
+      const res=await fetch('/api/predictions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({predictor:name,zipcode:zip,tempGuess:temp,rainGuess:rain,condGuess:cond})});
+      if(res.status===429){const e=await res.json();setMsg(e.error,'err');btn.disabled=false;return;}
+      if(!res.ok)throw new Error();
+      const saved=await res.json();
+      predictions.unshift(saved);
+      renderPredictions();
+      setMsg('Prediction locked! Come back in 12 hours.','ok');
+      setTimeout(()=>{closeForm();setMsg('');},1800);
+      document.getElementById('fZip').value='';
+      document.getElementById('fTemp').value='';
+    }catch(e){setMsg('Failed — try again.','err');}
+    btn.disabled=false;
+  }
+
+  async function load(){
+    try{
+      const res=await fetch('/api/predictions');
+      predictions=await res.json();
+      renderPredictions();
+    }catch(e){
+      document.getElementById('predsList').innerHTML='<div class="state-box"><div class="icon">⚠️</div><p>Could not load — please refresh.</p></div>';
+    }
+  }
+
+  load();
+  setInterval(load,60000);
+  setInterval(renderPredictions,30000); // refresh countdown timers
+</script>
+</body>
+</html>
